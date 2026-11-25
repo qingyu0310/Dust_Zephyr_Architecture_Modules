@@ -2,13 +2,14 @@
  * @file remote.cpp
  * @author qingyu
  * @brief 遥控器接收机 — 线程内协议解析
- * @version 0.6
- * @date 2026-10-23
+ * @version 0.7
+ * @date 2026-11-25
  */
 
 #include "remote.hpp"
 #include "log.hpp"
 #include <string.h>
+#include <zephyr/kernel.h>
 
 extern const remote::RemoteEntry __remote_start[];
 extern const remote::RemoteEntry __remote_end[];
@@ -38,6 +39,10 @@ TaskResult Remote::Task(void* context)
 
             self->ProcessChunk(tmp, n);
             zbus_chan_pub(&pub_remote_to, &self->pub_, K_MSEC(1));
+
+            if (self->hook_ != nullptr) {
+                self->hook_();
+            }
         }
 
         return TaskResult::Continue;
@@ -203,7 +208,8 @@ void Remote::HandleLocked()
 
         if (entry->protocol->Decode(frame_.frame_buf_, entry->frame_size, frame_msg))
         {
-            frame_msg.version = pub_.version + 1;
+            frame_msg.version   = pub_.version + 1;
+            frame_msg.sample_us = static_cast<uint32_t>(k_cyc_to_us_floor64(k_cycle_get_64()));
             pub_ = frame_msg;
 
             if (detect_.lost) {

@@ -2,8 +2,8 @@
  * @file remote.hpp
  * @author qingyu
  * @brief 遥控器接收机 — 线程内协议解析
- * @version 0.7
- * @date 2026-10-24
+ * @version 0.8
+ * @date 2026-11-25
  */
 
 #pragma once
@@ -86,6 +86,25 @@ public:
     void Pause()  { thread_.Pause(); }
     void Resume() { thread_.Resume(); }
 
+    /**
+     * @brief 本帧已发布的消息
+     * @return 消息引用
+     */
+    const topic::remote_to::Message& GetMessage() const { return pub_; }
+
+    /**
+     * @brief 每帧回调，由用户区设置
+     *
+     * 在 zbus 发布之后调用，用户区通过自己持有的实例访问本帧数据。
+     */
+    using Hook = void (*)();
+
+    /**
+     * @brief 设置每帧回调
+     * @param hook 回调函数，nullptr=不调用
+     */
+    void SetHook(Hook hook) { hook_ = hook; }
+
 private:
     static constexpr uint16_t kFrameBufSize     = 64;                   // 帧缓冲区大小
     static constexpr uint8_t  kUnlockFailLimit  = 5;                    // 连续失败解锁阈值
@@ -122,6 +141,7 @@ private:
     topic::remote_to::Message pub_ {};
     UartDma            *uart_   = nullptr;             // UART 数据流
     bool                ready_  = false;
+    Hook                hook_   = nullptr;             // 每帧回调
     Thread<2048>        thread_ {};                    // 遥控器解析线程
 
     void SwitchProto(const RemoteEntry *e);

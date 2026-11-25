@@ -2,8 +2,8 @@
  * @file imu.cpp
  * @author qingyu
  * @brief IMU 数据源管理、加热控制与姿态发布
- * @version 0.3
- * @date 2026-10-23
+ * @version 0.4
+ * @date 2026-11-25
  */
 
 #include "imu.hpp"
@@ -110,6 +110,9 @@ TaskResult ImuManager::Task(void* context)
     }
 
     self->fail_count_ = 0;      // 连续失败计数：本拍读成功即清零
+
+    // 采样时刻：本拍读取动作发生的 MCU 本地时刻
+    self->pub_.sample_us = static_cast<uint32_t>(k_cyc_to_us_floor64(k_cycle_get_64()));
 
     // 用真实经过时间修正当前样本积分周期，避免调度抖动直接传进 EKF。
     self->sample_.dt = kMeasureDT();
