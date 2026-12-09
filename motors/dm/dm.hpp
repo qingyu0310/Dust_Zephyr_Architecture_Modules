@@ -158,18 +158,24 @@ public:
     // 设定目标值
     // CtrlData 只认 rad / rad/s，其他单位自动转成协议值后再赋给 target_radian_ / target_omega_
     // Init() 之后调用（依赖 cfg_ 的 wheel_r / gearbox_ratio）
-    void SetTargetRadian(float v)   { ctrl.target_radian_ = v; ctrl.target_angle_ = v * kRad2Deg; }
-    void SetTargetAngle(float v)    { ctrl.target_angle_ = v; ctrl.target_radian_ = v / kRad2Deg; }
+    void SetTargetRadian(float v)   { ctrl.target_radian_ = v; ctrl.target_angle_  = v * kRad2Deg; }
+    void SetTargetAngle(float v)    { ctrl.target_angle_  = v; ctrl.target_radian_ = v / kRad2Deg; }
 
-    void SetTargetVelocity(float v) {
+    void SetTargetVelocity(float v) 
+	{
         ctrl.target_velocity_ = v;
-        if (cfg_.wheel_r != 0.0f)
+        if (cfg_.wheel_r != 0.0f) {
             ctrl.target_omega_ = v / (cfg_.wheel_r * 0.5f) * cfg_.gearbox_ratio;
+		}
     }
-    void SetTargetOmega(float v) {
+
+    void SetTargetOmega(float v) 
+	{
         ctrl.target_omega_ = v;
         if (cfg_.wheel_r != 0.0f)
+		{
             ctrl.target_velocity_ = v * cfg_.wheel_r * 0.5f / cfg_.gearbox_ratio;
+		}
     }
 
     void SetTargetTorque(float v)   { ctrl.target_torque_ = v; }               // N*m
