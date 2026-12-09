@@ -47,12 +47,20 @@ public:
      * @param data    8 字节控制帧数据
      * @param current 目标电流 A
      */
-    void PackCurrent(uint8_t* data, float current) const
+    void PackCurrent(uint8_t* data, float current) const { PackCurrentTo(data, Slot(), current); }
+
+    /**
+     * @brief 把目标电流写入指定槽位（大端 int16）
+     * @param data    8 字节控制帧数据
+     * @param slot    控制帧槽位 0–3
+     * @param current 目标电流 A
+     */
+    void PackCurrentTo(uint8_t* data, uint8_t slot, float current) const
     {
         const int16_t raw = static_cast<int16_t>(current * kCurrentScale);
 
-        data[Slot() * 2]     = static_cast<uint8_t>(raw >> 8);
-        data[Slot() * 2 + 1] = static_cast<uint8_t>(raw & 0xFF);
+        data[slot * 2]     = static_cast<uint8_t>(raw >> 8);
+        data[slot * 2 + 1] = static_cast<uint8_t>(raw & 0xFF);
     }
 
     Snapshot ReadAll() const
@@ -138,12 +146,20 @@ public:
      * @param data    8 字节控制帧数据
      * @param current 目标电流 A
      */
-    void PackCurrent(uint8_t* data, float current) const
+    void PackCurrent(uint8_t* data, float current) const { PackCurrentTo(data, Slot(), current); }
+
+    /**
+     * @brief 把目标电流写入指定槽位（大端 int16）
+     * @param data    8 字节控制帧数据
+     * @param slot    控制帧槽位 0–3
+     * @param current 目标电流 A
+     */
+    void PackCurrentTo(uint8_t* data, uint8_t slot, float current) const
     {
         const int16_t raw = static_cast<int16_t>(current * kCurrentScale);
 
-        data[Slot() * 2]     = static_cast<uint8_t>(raw >> 8);
-        data[Slot() * 2 + 1] = static_cast<uint8_t>(raw & 0xFF);
+        data[slot * 2]     = static_cast<uint8_t>(raw >> 8);
+        data[slot * 2 + 1] = static_cast<uint8_t>(raw & 0xFF);
     }
 
     Snapshot ReadAll() const
