@@ -125,15 +125,6 @@ void Dr16Protocol::DefaultFillOutputData(const OutputData& od, Message& pub)
     pub.chassisx = kb.a ? 1.0f : kb.d ? -1.0f : od.ch.chassisx;
     pub.pitch    = ClampAxis(od.mouse.y * kMouseSensitivityY + od.ch.pitch);
     pub.yaw      = ClampAxis(od.mouse.x * kMouseSensitivityX + od.ch.yaw);
-
-    pub.shoot_ctrl  = (od.sw.sw1 == SWITCH_UP) ? StartMode::On : StartMode::Off;
-    pub.reload_ctrl = (od.sw.sw2 == SWITCH_UP) ? StartMode::On : StartMode::Off;
-}
-
-__weak void FillOutputData(const OutputData& od, topic::remote_to::Message& pub)
-{
-    (void)od;
-    (void)pub;
 }
 
 bool Dr16Protocol::IsValidChannel(uint16_t ch0, uint16_t ch1, uint16_t ch2, uint16_t ch3)
@@ -150,6 +141,12 @@ bool Dr16Protocol::IsValidSwitch(uint8_t sw1, uint8_t sw2)
     if (sw1 != SWITCH_UP && sw1 != SWITCH_MID && sw1 != SWITCH_DOWN) return false;
     if (sw2 != SWITCH_UP && sw2 != SWITCH_MID && sw2 != SWITCH_DOWN) return false;
     return true;
+}
+
+__weak void FillOutputData(const OutputData& od, topic::remote_to::Message& pub)
+{
+    (void)od;
+    (void)pub;
 }
 
 REGISTER_REMOTE(Dr16Protocol, kFrameSizeDR16, remote::Priority::High, 3, dr16);

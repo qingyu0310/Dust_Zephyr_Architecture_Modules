@@ -123,6 +123,8 @@ public:
         Config cfg_{};
     };
 
+    bool Init() override;
+    bool Read(imu_dev::PhysicalSample& sample) override;
     Error LastError() const { return last_error_; }
 
 private:
@@ -140,9 +142,7 @@ private:
     uint8_t tx_[kSpiBufferSize] {};
     uint8_t rx_[kSpiBufferSize] {};
 
-    bool Init() override;
     bool ReadRaw(imu_dev::RawSample& raw);
-    bool Read(imu_dev::PhysicalSample& sample) override;
 
     bool InitAccel();
     bool InitGyro();

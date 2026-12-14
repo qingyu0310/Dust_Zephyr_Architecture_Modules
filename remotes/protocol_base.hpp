@@ -102,9 +102,15 @@ inline void ValidateOutput(topic::remote_to::Message& pub)
     pub.yaw      = ClampAxis(pub.yaw);
     pub.pitch    = ClampAxis(pub.pitch);
 
-    if (pub.chassis_mode  > topic::remote_to::ChassisMode::Spin) pub.chassis_mode  = topic::remote_to::ChassisMode::Normal;
-    if (pub.shoot_ctrl    > topic::remote_to::StartMode::On)     pub.shoot_ctrl    = topic::remote_to::StartMode::Off;
-    if (pub.reload_ctrl   > topic::remote_to::StartMode::On)     pub.reload_ctrl   = topic::remote_to::StartMode::Off;
-    if (pub.autoaim_ctrl  > topic::remote_to::StartMode::On)     pub.autoaim_ctrl  = topic::remote_to::StartMode::Off;
-    if (pub.supercap_ctrl > topic::remote_to::StartMode::On)     pub.supercap_ctrl = topic::remote_to::StartMode::Off;
+    if (pub.start1  > topic::remote_to::StartMode::On)    pub.start1  = topic::remote_to::StartMode::Off;
+    if (pub.start2  > topic::remote_to::StartMode::On)    pub.start2  = topic::remote_to::StartMode::Off;
+    if (pub.start3  > topic::remote_to::StartMode::On)    pub.start3  = topic::remote_to::StartMode::Off;
+    if (pub.start4  > topic::remote_to::StartMode::On)    pub.start4  = topic::remote_to::StartMode::Off;
+    if (pub.start5  > topic::remote_to::StartMode::On)    pub.start5  = topic::remote_to::StartMode::Off;
+    if (pub.start6  > topic::remote_to::StartMode::On)    pub.start6  = topic::remote_to::StartMode::Off;
+    if (pub.start7  > topic::remote_to::StartMode::On)    pub.start7  = topic::remote_to::StartMode::Off;
+    if (pub.switch1 > topic::remote_to::SwitchMode::Down) pub.switch1 = topic::remote_to::SwitchMode::Mid;
+    if (pub.switch2 > topic::remote_to::SwitchMode::Down) pub.switch2 = topic::remote_to::SwitchMode::Mid;
+    if (pub.switch3 > topic::remote_to::SwitchMode::Down) pub.switch3 = topic::remote_to::SwitchMode::Mid;
+    if (pub.switch4 > topic::remote_to::SwitchMode::Down) pub.switch4 = topic::remote_to::SwitchMode::Mid;
 }

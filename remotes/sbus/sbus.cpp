@@ -112,20 +112,6 @@ void SbusProtocol::DefaultFillOutputData(const OutputData& od, Message& pub)
     pub.chassisy = od.ch.chassisy;
     pub.yaw      = od.ch.yaw;
     pub.pitch    = od.ch.pitch;
-
-    pub.chassis_mode = (od.sw.sa == TwoPos::Up) ? ChassisMode::Normal : ChassisMode::Spin;
-
-    switch (od.sw.sb) {
-        case ThreePos::Up:   pub.shoot_ctrl  = StartMode::On;  break;
-        case ThreePos::Down: pub.reload_ctrl = StartMode::On;  break;
-        case ThreePos::Mid:
-        default:
-            pub.shoot_ctrl  = StartMode::Off;
-            pub.reload_ctrl = StartMode::Off;
-            break;
-    }
-
-    pub.autoaim_ctrl = (od.sw.sc == ThreePos::Up) ? StartMode::On : StartMode::Off;
 }
 
 __weak void FillOutputData(const OutputData& od, topic::remote_to::Message& pub)

@@ -93,12 +93,6 @@ void Vt12Protocol::DefaultFillOutputData(const OutputData& od, Message& pub)
     pub.chassisx = kb.a ? 1.0f : kb.d ? -1.0f : 0.0f;
     pub.pitch    = ClampAxis(od.mouse.y * kMouseSensitivityY);
     pub.yaw      = ClampAxis(od.mouse.x * kMouseSensitivityX);
-
-    pub.chassis_mode  = kb.shift       ? ChassisMode::Spin : ChassisMode::Normal;
-    pub.shoot_ctrl    = kb.f           ? StartMode::On     : StartMode::Off;
-    pub.reload_ctrl   = od.mouse.left  ? StartMode::On     : StartMode::Off;
-    pub.autoaim_ctrl  = od.mouse.right ? StartMode::On     : StartMode::Off;
-    pub.supercap_ctrl = kb.v           ? StartMode::On     : StartMode::Off;
 }
 
 __weak void FillOutputData(const OutputData& od, topic::remote_to::Message& pub)

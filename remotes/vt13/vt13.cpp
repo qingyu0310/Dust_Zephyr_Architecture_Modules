@@ -147,17 +147,6 @@ void Vt13Protocol::DefaultFillOutputData(const OutputData& od, Message& pub)
     pub.chassisx = kb.a ? 1.0f : kb.d ? -1.0f : od.ch.chassisx;
     pub.pitch    = ClampAxis(od.mouse.y * kMouseSensitivityY + od.ch.pitch);
     pub.yaw      = ClampAxis(od.mouse.x * kMouseSensitivityX + od.ch.yaw);
-
-    switch (od.sw.cns) {
-        case SWITCH_C: pub.chassis_mode = ChassisMode::Spin;   break;
-        case SWITCH_N: pub.chassis_mode = ChassisMode::Normal; break;
-        case SWITCH_S: break;
-        default:       pub.chassis_mode = ChassisMode::Normal; break;
-    }
-
-    pub.reload_ctrl  = od.sw.fn1 ? StartMode::On : StartMode::Off;
-    pub.shoot_ctrl   = od.sw.fn2 ? StartMode::On : StartMode::Off;
-    pub.autoaim_ctrl = od.sw.fn2 ? StartMode::On : StartMode::Off;
 }
 
 __weak void FillOutputData(const OutputData& od, topic::remote_to::Message& pub)
