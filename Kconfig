@@ -35,52 +35,26 @@ config DUST_MOD_DEV_POWERMETER
     help
         Horizon power meter module.
 
-config DUST_MOD_DEV_REMOTE
-    bool "Remote receiver"
-    default n
-    select DUST_COM_UART_DMA
-    select DUST_TPC_REMOTE_TO
-    help
-        Remote receiver module.
-
-config DUST_MOD_DEV_REMOTE_DUAL
-    bool "Dual remote support"
-    default n
-    depends on DUST_MOD_DEV_REMOTE
-    help
-        Enable two independent remote receiver instances.
-
-config DUST_MOD_DEV_REMOTE_AUTO
-    bool "Auto link all protocols"
-    default n
-    depends on DUST_MOD_DEV_REMOTE
-    help
-        Automatically link all available protocol sources.
-
 config DUST_MOD_DEV_REMOTE_DR16
     bool "DR16 protocol"
     default n
-    depends on DUST_MOD_DEV_REMOTE
     help
-        DR16 remote protocol.
+        Pure DR16 remote protocol decoder in modules/remotes/dr16.
 
 config DUST_MOD_DEV_REMOTE_SBUS
     bool "SBUS protocol"
     default n
-    depends on DUST_MOD_DEV_REMOTE
     help
-        SBUS remote protocol.
+        Pure SBUS remote protocol decoder in modules/remotes/sbus.
 
 config DUST_MOD_DEV_REMOTE_VT12
     bool "VT12 protocol"
     default n
-    depends on DUST_MOD_DEV_REMOTE
     help
-        VT12 remote protocol (mouse + keyboard).
+        Pure VT12 remote protocol decoder in modules/remotes/vt12.
 
 config DUST_MOD_DEV_REMOTE_VT13
     bool "VT13 protocol"
     default n
-    depends on DUST_MOD_DEV_REMOTE
     help
-        VT13 remote protocol (full-featured).
+        Pure VT13 remote protocol decoder in modules/remotes/vt13.
