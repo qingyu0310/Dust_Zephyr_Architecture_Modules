@@ -1,23 +1,23 @@
 # modules/CMakeLists.txt
 
-if(CONFIG_DUST_MOD_DEV_IMU)
+if(CONFIG_DUST_MOD_DEV_IMU_ICM42688P)
 	target_sources(app PRIVATE
-		${CMAKE_CURRENT_SOURCE_DIR}/imu/drivers/imu.cpp
-		${CMAKE_CURRENT_SOURCE_DIR}/imu/drivers/heater.cpp
-		${CMAKE_CURRENT_SOURCE_DIR}/imu/drivers/processor.cpp
+		${CMAKE_CURRENT_SOURCE_DIR}/imu/icm42688p/icm42688p.cpp
 	)
-	target_include_directories(app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/imu/drivers)
-	target_include_directories(app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/imu/devices)
+	target_include_directories(app PRIVATE
+		${CMAKE_CURRENT_SOURCE_DIR}/imu
+		${CMAKE_CURRENT_SOURCE_DIR}/imu/icm42688p
+	)
+endif()
 
-	if(CONFIG_DUST_MOD_DEV_IMU_BMI088)
-		target_sources(app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/imu/devices/bmi088/bmi088.cpp)
-		target_include_directories(app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/imu/devices/bmi088)
-	endif()
-
-	if(CONFIG_DUST_MOD_DEV_IMU_ICM42688P)
-		target_sources(app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/imu/devices/icm42688p/icm42688p.cpp)
-		target_include_directories(app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/imu/devices/icm42688p)
-	endif()
+if(CONFIG_DUST_MOD_DEV_IMU_BMI088)
+	target_sources(app PRIVATE
+		${CMAKE_CURRENT_SOURCE_DIR}/imu/bmi088/bmi088.cpp
+	)
+	target_include_directories(app PRIVATE
+		${CMAKE_CURRENT_SOURCE_DIR}/imu
+		${CMAKE_CURRENT_SOURCE_DIR}/imu/bmi088
+	)
 endif()
 
 if(CONFIG_DUST_MOD_DEV_MOTOR_DJI)

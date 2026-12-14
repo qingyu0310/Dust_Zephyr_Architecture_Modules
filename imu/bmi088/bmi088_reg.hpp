@@ -1,15 +1,14 @@
 /**
  * @file bmi088_reg.hpp
  * @author qingyu
- * @brief BMI088 register definitions used by the Zephyr source implementation
+ * @brief BMI088 寄存器定义
  * @version 0.1
- * @date 2026-06-02
+ * @date 2026-12-14
  */
 
 #pragma once
 
 #include <cstdint>
-#include "imu_device_layer.hpp"
 
 namespace bmi088::reg {
 
@@ -31,9 +30,7 @@ static constexpr uint8_t kAccPwrCtrl            = 0x7D;
 static constexpr uint8_t kAccSoftReset          = 0x7E;
 
 static constexpr uint8_t kAccNormal             = 0x20;
-static constexpr uint8_t kAcc800Hz              = 0x0B;
 static constexpr uint8_t kAccConfMustSet        = 0x80;
-static constexpr uint8_t kAccRange6g            = 0x01;
 static constexpr uint8_t kAccInt1Enable         = 0x08;
 static constexpr uint8_t kAccInt1PushPull       = 0x00;
 static constexpr uint8_t kAccInt1Low            = 0x00;
@@ -55,22 +52,10 @@ static constexpr uint8_t kGyroCtrl              = 0x15;
 static constexpr uint8_t kGyroIoConf            = 0x16;
 static constexpr uint8_t kGyroIoMap             = 0x18;
 
-static constexpr uint8_t kGyro2000Dps           = 0x00;
-static constexpr uint8_t kGyro2000Hz230Hz       = 0x81;
 static constexpr uint8_t kGyroNormalMode        = 0x00;
 static constexpr uint8_t kGyroResetValue        = 0xB6;
 static constexpr uint8_t kGyroDrdyOn            = 0x80;
 static constexpr uint8_t kGyroInt3PushPullLow   = 0x00;
 static constexpr uint8_t kGyroDrdyInt3          = 0x01;
-
-/*
- * 灵敏度比例默认值。
- * 零偏由 ImuManager::Init 传入，不在芯片头里写死。
- * 单位：无量纲比例
- */
-static constexpr ::ImuScaleData kStaticScale {
-    { 1.0f, 1.0f, 1.0f },
-    { 1.0f, 1.0f, 1.0f }
-};
 
 } // namespace bmi088::reg

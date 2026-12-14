@@ -1,91 +1,35 @@
 /**
  * @file bmi088.cpp
  * @author qingyu
- * @brief BMI088 IMU Source 实现
+ * @brief 纯底层 BMI088 驱动实现
  * @version 0.1
- * @date 2026-06-02
+ * @date 2026-12-14
  */
 
 #include "bmi088.hpp"
-#include "bmi088_reg.hpp"
-#include "imu.hpp"
-#include "partition.hpp"
-#include "w25q128.hpp"
-
-#include <string.h>
-#include <zephyr/devicetree.h>
-#include <zephyr/kernel.h>
 #include "log.hpp"
 
-#pragma message "Compiling Modules/Imu/Devices/BMI088"
-
+#include <cstring>
+#include <zephyr/kernel.h>
 
 namespace bmi088 {
 
-namespace {
+Bmi088::Bmi088(const Config& cfg) : config_(cfg) , accel_sens_(AccelSensitivity(cfg.accel_range)) , gyro_sens_(GyroSensitivity(cfg.gyro_range)) {}
 
 /**
- * @brief BMI088 单寄存器初始化项
- */
-struct RegConfig {
-    uint8_t reg;
-    uint8_t value;
-};
-
-/**
- * @brief 
- * 
- */
-constexpr RegConfig kAccelConfig[] {
-    {reg::kAccPwrCtrl,      reg::kAccPowerOn            },
-    {reg::kAccPwrConf,      reg::kAccPowerActive        },
-    {reg::kAccConf,         static_cast<uint8_t>(reg::kAccNormal | reg::kAcc800Hz | reg::kAccConfMustSet)},
-    {reg::kAccRange,        reg::kAccRange6g            },
-    {reg::kAccInt1IoCtrl,   static_cast<uint8_t>(reg::kAccInt1Enable | reg::kAccInt1PushPull | reg::kAccInt1Low)},
-    {reg::kAccIntMapData,   reg::kAccInt1Drdy           },
-};
-
-/**
- * @brief 陀螺仪初始化寄存器表
- */
-constexpr RegConfig kGyroConfig[] {
-    {reg::kGyroRange,       reg::kGyro2000Dps           },
-    {reg::kGyroBandwidth,   reg::kGyro2000Hz230Hz       },
-    {reg::kGyroLpm1,        reg::kGyroNormalMode        },
-    {reg::kGyroCtrl,        reg::kGyroDrdyOn            },
-    {reg::kGyroIoConf,      reg::kGyroInt3PushPullLow   },
-    {reg::kGyroIoMap,       reg::kGyroDrdyInt3          },
-};
-
-} // namespace
-
-Bmi088::Bmi088()
-{
-    constexpr uint32_t kSpiOperation = SPI_WORD_SET(8) | SPI_TRANSFER_MSB | SPI_MODE_CPOL | SPI_MODE_CPHA;
-
-    static const spi_dt_spec accel = SPI_DT_SPEC_GET(DT_ALIAS(bmi088_accel), kSpiOperation);
-    static const spi_dt_spec gyro  = SPI_DT_SPEC_GET(DT_ALIAS(bmi088_gyro),  kSpiOperation);
-
-    config_.accel = &accel;
-    config_.gyro  = &gyro;
-
-    scale_ = reg::kStaticScale;
-}
-
-/**
- * @brief 初始化 BMI088 两个子器件并按需执行自动标定
+ * @brief 初始化 BMI088 两个子器件
  */
 bool Bmi088::Init()
 {
     last_error_ = Error::None;
 
-    if (config_.accel == nullptr || !accel_.Init(*config_.accel)) {
+    if (config_.accel_spi == nullptr || !accel_.Init(*config_.accel_spi)) {
         DUST_LOG_ERR("Accel SPI init failed");
         last_error_ = Error::AccelNotReady;
         return false;
     }
 
-    if (config_.gyro == nullptr  || !gyro_.Init(*config_.gyro)) {
+    if (config_.gyro_spi == nullptr || !gyro_.Init(*config_.gyro_spi)) {
         DUST_LOG_ERR("Gyro SPI init failed");
         last_error_ = Error::GyroNotReady;
         return false;
@@ -102,15 +46,13 @@ bool Bmi088::Init()
 /**
  * @brief 读取一帧 BMI088 原始寄存器样本
  */
-bool Bmi088::ReadRaw(ImuRawSample& raw)
+bool Bmi088::ReadRaw(imu_dev::RawSample& raw)
 {
     uint8_t accel_raw[6] {};
     uint8_t gyro_raw[6]  {};
     uint8_t temp_raw[2]  {};
 
-    if (!ReadAccel(reg::kAccXoutL,  accel_raw, sizeof(accel_raw)) ||
-        !ReadGyro (reg::kGyroXoutL, gyro_raw,  sizeof(gyro_raw))  ||
-        !ReadAccel(reg::kAccTempM,  temp_raw,  sizeof(temp_raw))) 
+    if (!ReadAccel(reg::kAccXoutL, accel_raw, sizeof(accel_raw)) || !ReadGyro(reg::kGyroXoutL, gyro_raw, sizeof(gyro_raw)) || !ReadAccel(reg::kAccTempM, temp_raw, sizeof(temp_raw)))
     {
         last_error_ = Error::ReadFailed;
         return false;
@@ -120,9 +62,9 @@ bool Bmi088::ReadRaw(ImuRawSample& raw)
     raw.accel[1] = static_cast<int16_t>((static_cast<uint16_t>(accel_raw[3]) << 8) | static_cast<uint16_t>(accel_raw[2]));
     raw.accel[2] = static_cast<int16_t>((static_cast<uint16_t>(accel_raw[5]) << 8) | static_cast<uint16_t>(accel_raw[4]));
 
-    raw.gyro [0] = static_cast<int16_t>((static_cast<uint16_t>(gyro_raw[1])  << 8) | static_cast<uint16_t>(gyro_raw[0]));
-    raw.gyro [1] = static_cast<int16_t>((static_cast<uint16_t>(gyro_raw[3])  << 8) | static_cast<uint16_t>(gyro_raw[2]));
-    raw.gyro [2] = static_cast<int16_t>((static_cast<uint16_t>(gyro_raw[5])  << 8) | static_cast<uint16_t>(gyro_raw[4]));
+    raw.gyro[0]  = static_cast<int16_t>((static_cast<uint16_t>(gyro_raw[1])  << 8) | static_cast<uint16_t>(gyro_raw[0]));
+    raw.gyro[1]  = static_cast<int16_t>((static_cast<uint16_t>(gyro_raw[3])  << 8) | static_cast<uint16_t>(gyro_raw[2]));
+    raw.gyro[2]  = static_cast<int16_t>((static_cast<uint16_t>(gyro_raw[5])  << 8) | static_cast<uint16_t>(gyro_raw[4]));
 
     raw.temp = static_cast<int16_t>((static_cast<uint16_t>(temp_raw[0]) << 3) | (static_cast<uint16_t>(temp_raw[1]) >> 5));
     if (raw.temp > 1023) {
@@ -134,30 +76,20 @@ bool Bmi088::ReadRaw(ImuRawSample& raw)
 }
 
 /**
- * @brief 延迟初始化 — 从 flash 读取校准参数
- *
- * 如果已完成在线标定（calibrated_ == true），跳过。
- * 否则尝试从 flash 分区读取零偏数据。flash 有有效数据时
- * 覆盖 offset_ 并标记 calibrated_，后续不再跑自动标定。
+ * @brief 读取一帧 BMI088 物理量样本
  */
-bool Bmi088::LateInit()
+bool Bmi088::Read(imu_dev::PhysicalSample& sample)
 {
-    if (calibrated_) return true;
-
-    ImuOffsetData calib{};
-    if (!EXEC_FLASH_READ(flash::kPartCalib.offset, &calib, sizeof(ImuOffsetData))) {
-        DUST_LOG_INF("no flash, use reg default");
-        return true;
+    imu_dev::RawSample raw {};
+    if (!ReadRaw(raw)) {
+        return false;
     }
 
-    if (calib.gyro_offset[0] != 0.0f || calib.gyro_offset[1] != 0.0f || calib.gyro_offset[2] != 0.0f) {
-        offset_ = calib;
-        calibrated_ = true;
-        DUST_LOG_INF("load calib from flash");
+    for (uint8_t axis = 0; axis < 3; ++axis) {
+        sample.accel[axis] = static_cast<float>(raw.accel[axis]) * accel_sens_;
+        sample.gyro[axis]  = static_cast<float>(raw.gyro[axis])  * gyro_sens_;
     }
-    else {
-        DUST_LOG_INF("no calib data, use reg default");
-    }
+    sample.temp = ConvertTemperature(raw.temp);
 
     return true;
 }
@@ -168,8 +100,6 @@ bool Bmi088::LateInit()
 bool Bmi088::InitAccel()
 {
     uint8_t chip_id = 0;
-    // BMI088 在上电或复位后的前几次寄存器访问可能不稳定，
-    // 这里先做两次预热读，再进入后续正式的 CHIP_ID 校验流程。
     (void)ReadAccelReg(reg::kAccChipId, chip_id);
     k_busy_wait(1000);
 
@@ -192,8 +122,22 @@ bool Bmi088::InitAccel()
         return false;
     }
 
-    for (const auto& cfg : kAccelConfig) 
-    {
+    const uint8_t acc_conf = static_cast<uint8_t>(reg::kAccNormal | static_cast<uint8_t>(config_.accel_odr) | reg::kAccConfMustSet);
+
+    const struct {
+        uint8_t reg;
+        uint8_t value;
+    } accel_table[] = {
+        {reg::kAccPwrCtrl,    reg::kAccPowerOn},
+        {reg::kAccPwrConf,    reg::kAccPowerActive},
+        {reg::kAccConf,       acc_conf},
+        {reg::kAccRange,      static_cast<uint8_t>(config_.accel_range)},
+        {reg::kAccInt1IoCtrl, static_cast<uint8_t>(reg::kAccInt1Enable | reg::kAccInt1PushPull | reg::kAccInt1Low)},
+        {reg::kAccIntMapData, reg::kAccInt1Drdy},
+    };
+
+    for (const auto& cfg : accel_table) 
+	{
         if (!WriteCheckedAccel(cfg.reg, cfg.value)) {
             DUST_LOG_ERR("Accel reg 0x%02X write failed", cfg.reg);
             last_error_ = Error::AccelConfig;
@@ -211,14 +155,13 @@ bool Bmi088::InitAccel()
 bool Bmi088::InitGyro()
 {
     uint8_t chip_id = 0;
-    (void)ReadGyroReg(reg::kGyroChipId, chip_id);   // BMI088 在上电或复位后的前几次寄存器访问可能不稳定，
+    (void)ReadGyroReg(reg::kGyroChipId, chip_id);
     k_busy_wait(1000);
 
-    (void)ReadGyroReg(reg::kGyroChipId, chip_id);   // 这里先做两次预热读，再进入后续正式的 CHIP_ID 校验流程。
+    (void)ReadGyroReg(reg::kGyroChipId, chip_id);
     k_busy_wait(1000);
 
-    if (!WriteGyro(reg::kGyroSoftReset, reg::kGyroResetValue)) 
-    {
+    if (!WriteGyro(reg::kGyroSoftReset, reg::kGyroResetValue)) {
         DUST_LOG_ERR("Gyro soft reset failed");
         last_error_ = Error::GyroConfig;
         return false;
@@ -234,9 +177,22 @@ bool Bmi088::InitGyro()
         return false;
     }
 
-    for (const auto& cfg : kGyroConfig)
-    {
-        if (!WriteCheckedGyro(cfg.reg, cfg.value)) {
+    const struct {
+        uint8_t reg;
+        uint8_t value;
+    } gyro_table[] = {
+        {reg::kGyroRange,     static_cast<uint8_t>(config_.gyro_range)},
+        {reg::kGyroBandwidth, static_cast<uint8_t>(config_.gyro_bw)},
+        {reg::kGyroLpm1,      reg::kGyroNormalMode},
+        {reg::kGyroCtrl,      reg::kGyroDrdyOn},
+        {reg::kGyroIoConf,    reg::kGyroInt3PushPullLow},
+        {reg::kGyroIoMap,     reg::kGyroDrdyInt3},
+    };
+
+    for (const auto& cfg : gyro_table) 
+	{
+        if (!WriteCheckedGyro(cfg.reg, cfg.value)) 
+		{
             DUST_LOG_ERR("Gyro reg 0x%02X write failed", cfg.reg);
             last_error_ = Error::GyroConfig;
             return false;
@@ -250,7 +206,7 @@ bool Bmi088::InitGyro()
 /**
  * @brief 从加速度计读取连续寄存器
  */
-bool Bmi088::ReadAccel(uint8_t addr, uint8_t *data, uint32_t len)
+bool Bmi088::ReadAccel(uint8_t addr, uint8_t* data, uint32_t len)
 {
     constexpr uint8_t kReadDummyByte = 0x55U;
     constexpr uint8_t kRxClearByte   = 0x00U;
@@ -259,8 +215,8 @@ bool Bmi088::ReadAccel(uint8_t addr, uint8_t *data, uint32_t len)
         return false;
     }
 
-    memset(tx_, kReadDummyByte, len + 2);
-    memset(rx_, kRxClearByte,   len + 2);
+    std::memset(tx_, kReadDummyByte, len + 2);
+    std::memset(rx_, kRxClearByte, len + 2);
 
     tx_[0] = addr | reg::kReadFlag;
 
@@ -268,14 +224,14 @@ bool Bmi088::ReadAccel(uint8_t addr, uint8_t *data, uint32_t len)
         return false;
     }
 
-    memcpy(data, &rx_[2], len);
+    std::memcpy(data, &rx_[2], len);
     return true;
 }
 
 /**
  * @brief 从陀螺仪读取连续寄存器
  */
-bool Bmi088::ReadGyro(uint8_t addr, uint8_t *data, uint32_t len)
+bool Bmi088::ReadGyro(uint8_t addr, uint8_t* data, uint32_t len)
 {
     constexpr uint8_t kReadDummyByte = 0x55U;
     constexpr uint8_t kRxClearByte   = 0x00U;
@@ -284,16 +240,16 @@ bool Bmi088::ReadGyro(uint8_t addr, uint8_t *data, uint32_t len)
         return false;
     }
 
-    memset(tx_, kReadDummyByte, len + 1);
-    memset(rx_, kRxClearByte,   len + 1);
-    
+    std::memset(tx_, kReadDummyByte, len + 1);
+    std::memset(rx_, kRxClearByte, len + 1);
+
     tx_[0] = addr | reg::kReadFlag;
 
     if (!gyro_.Transceive(tx_, rx_, len + 1)) {
         return false;
     }
 
-    memcpy(data, &rx_[1], len);
+    std::memcpy(data, &rx_[1], len);
     return true;
 }
 
@@ -323,8 +279,29 @@ bool Bmi088::WriteCheckedGyro(uint8_t addr, uint8_t value)
     return ReadGyroReg(addr, readback) && readback == value;
 }
 
-REGISTER_IMU(Bmi088, bmi088);
+float Bmi088::AccelSensitivity(AccelRange range)
+{
+    constexpr float kGravity = 9.8f;
+    switch (range) {
+        case AccelRange::G3:  return (3.0f  / 32768.0f) * kGravity;
+        case AccelRange::G6:  return (6.0f  / 32768.0f) * kGravity;
+        case AccelRange::G12: return (12.0f / 32768.0f) * kGravity;
+        case AccelRange::G24:
+        default:              return (24.0f / 32768.0f) * kGravity;
+    }
+}
+
+float Bmi088::GyroSensitivity(GyroRange range)
+{
+    constexpr float kDegToRad = 0.017453292519943295f;
+    switch (range) {
+        case GyroRange::Dps125:  return (125.0f  / 32768.0f) * kDegToRad;
+        case GyroRange::Dps250:  return (250.0f  / 32768.0f) * kDegToRad;
+        case GyroRange::Dps500:  return (500.0f  / 32768.0f) * kDegToRad;
+        case GyroRange::Dps1000: return (1000.0f / 32768.0f) * kDegToRad;
+        case GyroRange::Dps2000:
+        default:                 return (2000.0f / 32768.0f) * kDegToRad;
+    }
+}
 
 } // namespace bmi088
-
-

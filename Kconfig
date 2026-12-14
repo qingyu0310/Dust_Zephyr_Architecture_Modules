@@ -1,32 +1,18 @@
 # modules/Kconfig - hardware-facing modules built on top of drivers/topics
 
-config DUST_MOD_DEV_IMU
-    bool "IMU module"
+config DUST_MOD_DEV_IMU_ICM42688P
     default n
-    select DUST_FLT_QUATERNION
-    select DUST_TPC_IMU_TO
-    select DUST_DEV_PWM
-    select DUST_CTL_PID
-    select DUST_CTL_TIMER
-    select DUST_ID_STABILITY
+    bool "ICM42688P pure IMU driver"
+    select DUST_COM_SPI
     help
-        IMU source decoupling, attitude EKF and zbus publish layer.
+        Enable the pure low-level ICM42688P driver in modules/imu/icm42688p.
 
 config DUST_MOD_DEV_IMU_BMI088
-    bool "BMI088 IMU source"
     default n
-    depends on DUST_MOD_DEV_IMU
+    bool "BMI088 pure IMU driver"
     select DUST_COM_SPI
     help
-        BMI088 source implementation for the IMU module.
-
-config DUST_MOD_DEV_IMU_ICM42688P
-    bool "ICM42688P IMU source"
-    default n
-    depends on DUST_MOD_DEV_IMU
-    select DUST_COM_SPI
-    help
-        ICM42688P source implementation for the IMU module.
+        Enable the pure low-level BMI088 driver in modules/imu/bmi088.
 
 config DUST_MOD_DEV_MOTOR_DJI
     bool "DJI motor"
