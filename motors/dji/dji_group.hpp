@@ -95,11 +95,21 @@ public:
      */
     uint16_t AgeMs(uint8_t slot) const
     {
-        if (slot >= N || last_rx_us_[slot] == 0) {
+        if (slot >= N) {
             return UINT16_MAX;
         }
 
-        const uint32_t age = (NowUs() - last_rx_us_[slot]) / 1000u;
+        const uint32_t last_us = last_rx_us_[slot];
+        if (last_us == 0) {
+            return UINT16_MAX;
+        }
+
+        const int32_t diff = static_cast<int32_t>(NowUs() - last_us);
+        if (diff <= 0) {
+            return 0;
+        }
+
+        const uint32_t age = static_cast<uint32_t>(diff) / 1000u;
 
         return static_cast<uint16_t>(age > UINT16_MAX ? UINT16_MAX : age);
     }
