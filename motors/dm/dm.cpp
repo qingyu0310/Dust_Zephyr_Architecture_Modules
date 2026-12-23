@@ -38,6 +38,7 @@
 
 #include "dm.hpp"
 #include <cstdint>
+#include <cstring>
 #include <algorithm>
 
 #pragma message "Compiling Modules/Motors DM"
@@ -70,7 +71,8 @@ float uint_to_float(int x_int, float x_min, float x_max, int bits)
  */
 void DmMotor::Init(Config cfg)
 {
-    cfg_ = cfg;
+    cfg_    = cfg;
+    esc_id_ = cfg.can_id;                   // 保存原始 ESC_ID，避免 Pos/Spd/Psi 偏移影响 0x7FF 寄存器协议
 
     switch (cfg_.ctrl_met)
     {
@@ -251,19 +253,169 @@ void DmMotor::PackCtrlFrame(uint8_t (&data)[8])
  */
 void DmMotor::PackSetCtrlMode(uint8_t (&data)[8], CtrlModeVal mode)
 {
-    constexpr uint8_t kReg = 0x0A;
-    const     uint32_t v = static_cast<uint32_t>(mode);
-    const     uint8_t id_l =  cfg_.can_id & 0xFF;
-    const     uint8_t id_h = (cfg_.can_id >> 8) & 0x07;
+    PackWriteRegU32(data, static_cast<uint8_t>(Reg::CtrlMode), static_cast<uint32_t>(mode));
+}
 
-    data[0] = id_l;
-    data[1] = id_h;
-    data[2] = 0x55;
-    data[3] = kReg;
-    data[4] =  v        & 0xFF;
-    data[5] = (v >> 8)  & 0xFF;
-    data[6] = (v >> 16) & 0xFF;
-    data[7] = (v >> 24) & 0xFF;
+/**
+ * @brief 打包读寄存器帧（CAN ID 固定 0x7FF，命令字 0x33）
+ * @param data 输出 8 字节数据（D4..D7 置 0）
+ * @param rid  寄存器地址
+ */
+void DmMotor::PackReadReg(uint8_t (&data)[8], uint8_t rid) const
+{
+    data[0] = static_cast<uint8_t>(esc_id_ & 0xFFU);
+    data[1] = static_cast<uint8_t>((esc_id_ >> 8) & 0x07U);
+    data[2] = static_cast<uint8_t>(RegCmd::Read);
+    data[3] = rid;
+    data[4] = 0;
+    data[5] = 0;
+    data[6] = 0;
+    data[7] = 0;
+}
+
+/**
+ * @brief 打包写 uint32 寄存器帧（CAN ID 固定 0x7FF，命令字 0x55，小端）
+ * @param data  输出 8 字节数据
+ * @param rid   寄存器地址
+ * @param value 写入值（uint32）
+ */
+void DmMotor::PackWriteRegU32(uint8_t (&data)[8], uint8_t rid, uint32_t value) const
+{
+    data[0] = static_cast<uint8_t>(esc_id_ & 0xFFU);
+    data[1] = static_cast<uint8_t>((esc_id_ >> 8) & 0x07U);
+    data[2] = static_cast<uint8_t>(RegCmd::Write);
+    data[3] = rid;
+    data[4] = static_cast<uint8_t>( value        & 0xFFU);
+    data[5] = static_cast<uint8_t>((value >> 8)  & 0xFFU);
+    data[6] = static_cast<uint8_t>((value >> 16) & 0xFFU);
+    data[7] = static_cast<uint8_t>((value >> 24) & 0xFFU);
+}
+
+/**
+ * @brief 打包写 float 寄存器帧（CAN ID 固定 0x7FF，命令字 0x55，IEEE 754 小端）
+ * @param data  输出 8 字节数据
+ * @param rid   寄存器地址
+ * @param value 写入值（float）
+ */
+void DmMotor::PackWriteRegFloat(uint8_t (&data)[8], uint8_t rid, float value) const
+{
+    uint32_t raw = 0;
+    std::memcpy(&raw, &value, sizeof(raw));
+    PackWriteRegU32(data, rid, raw);
+}
+
+/**
+ * @brief 打包保存全部寄存器到 Flash 帧（CAN ID 固定 0x7FF，命令字 0xAA）
+ * @note 必须在电机失能状态下调用；Flash 写入最长约 30 ms，寿命约 10000 次。
+ * @param data 输出 8 字节数据（D4..D7 置 0）
+ */
+void DmMotor::PackSaveReg(uint8_t (&data)[8]) const
+{
+    data[0] = static_cast<uint8_t>(esc_id_ & 0xFFU);
+    data[1] = static_cast<uint8_t>((esc_id_ >> 8) & 0x07U);
+    data[2] = static_cast<uint8_t>(RegCmd::Save);
+    data[3] = 0x01;
+    data[4] = 0;
+    data[5] = 0;
+    data[6] = 0;
+    data[7] = 0;
+}
+
+/**
+ * @brief 解析达妙寄存器读/写/保存应答帧
+ * @param out  输出解析结果
+ * @param data 接收到的 CAN 数据
+ * @param len  数据长度（Save 至少 4，Read/Write 必须 8）
+ * @return true=格式合法
+ */
+bool DmMotor::ParseRegReply(RegReply& out, const uint8_t* data, uint8_t len)
+{
+    if (data == nullptr || len < 4) {
+        return false;
+    }
+
+    const uint8_t cmd = data[2];
+    if (cmd != static_cast<uint8_t>(RegCmd::Read) &&
+        cmd != static_cast<uint8_t>(RegCmd::Write) &&
+        cmd != static_cast<uint8_t>(RegCmd::Save))
+    {
+        return false;
+    }
+
+    if (cmd != static_cast<uint8_t>(RegCmd::Save) && len != 8) {
+        return false;
+    }
+
+    out.id  = static_cast<uint16_t>(data[0]) | (static_cast<uint16_t>(data[1] & 0x07U) << 8);
+    out.cmd = cmd;
+    out.rid = data[3];
+    out.raw = 0;
+
+    if (cmd != static_cast<uint8_t>(RegCmd::Save)) {
+        out.raw = (static_cast<uint32_t>(data[4]))       |
+                  (static_cast<uint32_t>(data[5]) << 8)  |
+                  (static_cast<uint32_t>(data[6]) << 16) |
+                  (static_cast<uint32_t>(data[7]) << 24);
+    }
+
+    return true;
+}
+
+/**
+ * @brief 寄存器原始 uint32 位模式转为 float
+ */
+float DmMotor::RegRawToFloat(uint32_t raw)
+{
+    float value = 0.0f;
+    std::memcpy(&value, &raw, sizeof(value));
+    return value;
+}
+
+/**
+ * @brief 登记当前等待的寄存器应答（线程侧在发送 0x7FF 帧前调用）
+ */
+void DmMotor::ExpectRegReply(RegCmd cmd, uint8_t rid)
+{
+    reg_expect_rid_ = rid;
+    atomic_set(&reg_expect_cmd_, static_cast<atomic_val_t>(cmd));
+}
+
+/**
+ * @brief 清除等待中的寄存器应答标记
+ */
+void DmMotor::ClearRegExpect()
+{
+    atomic_set(&reg_expect_cmd_, 0);
+}
+
+/**
+ * @brief ISR 侧安全分流：仅在确实等待对应命令与 RID 且 ID 匹配时消费为寄存器应答
+ * @param out  输出解析结果
+ * @param data 接收到的 CAN 数据
+ * @param len  数据长度
+ * @return true=匹配并已消费（上层应跳过普通 MIT 反馈解析）
+ */
+bool DmMotor::TryHandleRegReply(RegReply& out, const uint8_t* data, uint8_t len)
+{
+    const uint8_t expect_cmd = static_cast<uint8_t>(atomic_get(&reg_expect_cmd_));
+    if (expect_cmd == 0) {
+        return false;
+    }
+
+    if (!ParseRegReply(out, data, len)) {
+        return false;
+    }
+
+    if (out.cmd != expect_cmd || out.id != esc_id_) {
+        return false;
+    }
+
+    if (expect_cmd != static_cast<uint8_t>(RegCmd::Save) && out.rid != reg_expect_rid_) {
+        return false;
+    }
+
+    atomic_set(&reg_expect_cmd_, 0);
+    return true;
 }
 
 /**

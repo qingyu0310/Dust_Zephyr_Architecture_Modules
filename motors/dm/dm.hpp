@@ -92,6 +92,74 @@ public:
         Psi = 4,
     };
 
+    // 寄存器读写/保存广播 CAN ID 与命令字
+    static constexpr uint16_t kRegCanId = 0x7FF;
+
+    enum class RegCmd : uint8_t {
+        Read  = 0x33,
+        Write = 0x55,
+        Save  = 0xAA,
+    };
+
+    // 达妙电机寄存器地址（RID）
+    enum class Reg : uint8_t {
+        UvValue  = 0x00,    // 欠压保护阈值 (RW, float)
+        KtValue  = 0x01,    // 扭矩常数 (RW, float)
+        OtValue  = 0x02,    // 过温保护阈值 (RW, float)
+        OcValue  = 0x03,    // 过流保护阈值 (RW, float)
+        Acc      = 0x04,    // 加速度 (RW, float)
+        Dec      = 0x05,    // 减速度 (RW, float)
+        MaxSpd   = 0x06,    // 最大转速 (RW, float)
+        MstId    = 0x07,    // 反馈报文 ID (RW, uint32)
+        EscId    = 0x08,    // 电机接收 ID (RW, uint32)
+        Timeout  = 0x09,    // 通信超时参数 (RW, uint32)
+        CtrlMode = 0x0A,    // 控制模式 (RW, uint32)
+        Damp     = 0x0B,    // 黏滞阻尼系数 (RO, float)
+        Inertia  = 0x0C,    // 转动惯量 (RO, float)
+        HwVer    = 0x0D,    // 保留 (RO, uint32)
+        SwVer    = 0x0E,    // 固件版本 (RO, uint32)
+        Sn       = 0x0F,    // 保留 (RO, uint32)
+        Npp      = 0x10,    // 极对数 (RO, uint32)
+        Rs       = 0x11,    // 相电阻 (RO, float)
+        Ls       = 0x12,    // 相电感 (RO, float)
+        Flux     = 0x13,    // 磁链 (RO, float)
+        Gr       = 0x14,    // 减速比 (RO, float)
+        Pmax     = 0x15,    // 位置映射上限 (RW, float)
+        Vmax     = 0x16,    // 速度映射上限 (RW, float)
+        Tmax     = 0x17,    // 力矩映射上限 (RW, float)
+        IBw      = 0x18,    // 电流环带宽 (RW, float)
+        KpAsr    = 0x19,    // 速度环比例增益 (RW, float)
+        KiAsr    = 0x1A,    // 速度环积分增益 (RW, float)
+        KpApr    = 0x1B,    // 位置环比例增益 (RW, float)
+        KiApr    = 0x1C,    // 位置环积分增益 (RW, float)
+        OvValue  = 0x1D,    // 过压保护阈值 (RW, float)
+        Gref     = 0x1E,    // 齿轮传动力矩效率 (RW, float)
+        Deta     = 0x1F,    // 速度环阻尼 (RW, float)
+        VBw      = 0x20,    // 速度滤波带宽 (RW, float)
+        IqC1     = 0x21,    // 电流环增强参数 (RW, float)
+        VlC1     = 0x22,    // 速度环增强参数 (RW, float)
+        CanBr    = 0x23,    // CAN 波特率编码 (RW, uint32)
+        SubVer   = 0x24,    // 固件子版本 (RO, uint32)
+        UOff     = 0x32,    // U 相偏置 (RO, float)
+        VOff     = 0x33,    // V 相偏置 (RO, float)
+        K1       = 0x34,    // 补偿系数 1 (RO, float)
+        K2       = 0x35,    // 补偿系数 2 (RO, float)
+        MOff     = 0x36,    // 角度偏置 (RO, float)
+        Dir      = 0x37,    // 转动方向 (RO, float)
+        PM       = 0x50,    // 电机位置 (RO, float)
+        XOut     = 0x51,    // 输出轴位置 (RO, float)
+    };
+
+    /**
+     * @brief 寄存器读/写/保存应答解析结果
+     */
+    struct RegReply {
+        uint16_t id  = 0;   // 目标电机 ESC_ID
+        uint8_t  cmd = 0;   // 0x33 读 / 0x55 写 / 0xAA 保存
+        uint8_t  rid = 0;   // 寄存器地址
+        uint32_t raw = 0;   // 原始 32 位小端值（Save 时为 0）
+    };
+
     void Init(Config cfg);
 
     bool PwrLossCheck();
@@ -124,6 +192,20 @@ public:
     void PackCtrlFrame(uint8_t (&data)[8]);
     void PackCmdFrame (uint8_t (&data)[8], Cmd cmd);
     void PackSetCtrlMode(uint8_t (&data)[8], CtrlModeVal mode);
+
+    // 寄存器操作（发送帧 CAN ID 固定为 kRegCanId = 0x7FF；返回帧在 MST_ID 上）
+    void PackReadReg      (uint8_t (&data)[8], uint8_t rid) const;
+    void PackWriteRegU32  (uint8_t (&data)[8], uint8_t rid, uint32_t value) const;
+    void PackWriteRegFloat(uint8_t (&data)[8], uint8_t rid, float value) const;
+    void PackSaveReg      (uint8_t (&data)[8]) const;
+
+    static bool  ParseRegReply(RegReply& out, const uint8_t* data, uint8_t len = 8);
+    static float RegRawToFloat(uint32_t raw);
+
+    // 判断并解析针对本电机当前等待请求的寄存器应答（避免把普通 MIT 反馈误判为寄存器应答）
+    void ExpectRegReply(RegCmd cmd, uint8_t rid);
+    void ClearRegExpect();
+    bool TryHandleRegReply(RegReply& out, const uint8_t* data, uint8_t len = 8);
 
     /**
      * @brief 清零多圈计数——SaveZero 后调用，让本地角度与电机内部零点对齐
@@ -181,7 +263,11 @@ public:
     void SetTargetTorque(float v)   { ctrl.target_torque_ = v; }               // N*m
 
 private:
-    Config cfg_ {};
+    Config   cfg_    {};
+    uint16_t esc_id_ = 0x01;                // 电机基础 ID（不含模式偏移，供 0x7FF 寄存器读写使用）
+
+    atomic_t reg_expect_cmd_ = 0;           // 非 0 表示正在等待该命令字应答 (0x33/0x55/0xAA)
+    uint8_t  reg_expect_rid_ = 0;           // 正在等待的寄存器地址
 
     float now_rad_          = 0.0f;         // 电机轴位置 (rad)
     float now_ang_          = 0.0f;         // 电机轴角度 (°)
