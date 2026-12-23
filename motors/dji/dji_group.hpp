@@ -99,17 +99,18 @@ public:
             return UINT16_MAX;
         }
 
-        const uint32_t last_us = last_rx_us_[slot];
-        if (last_us == 0) {
+        const uint32_t last_cyc = last_rx_us_[slot];
+        if (last_cyc == 0) {
             return UINT16_MAX;
         }
 
-        const int32_t diff = static_cast<int32_t>(NowUs() - last_us);
+        const int32_t diff = static_cast<int32_t>(k_cycle_get_32() - last_cyc);
         if (diff <= 0) {
             return 0;
         }
 
-        const uint32_t age = static_cast<uint32_t>(diff) / 1000u;
+        constexpr uint32_t kCyclesPerMs = CONFIG_SYS_CLOCK_HW_CYCLES_PER_SEC / 1000U;
+        const uint32_t age = static_cast<uint32_t>(diff) / kCyclesPerMs;
 
         return static_cast<uint16_t>(age > UINT16_MAX ? UINT16_MAX : age);
     }
@@ -148,7 +149,7 @@ public:
         }
 
         motor_[slot].CanCpltRxCallback(data);
-        last_rx_us_[slot] = NowUs();
+        last_rx_us_[slot] = k_cycle_get_32();
     }
 
     /**
@@ -180,11 +181,6 @@ public:
 
 private:
     static constexpr uint16_t kFrameId = 0x200;         // 一组固定一帧
-
-    static uint32_t NowUs()
-    {
-        return static_cast<uint32_t>(k_cyc_to_us_floor64(k_cycle_get_64()));
-    }
 
     /**
      * @brief 逐槽打包成 0x200 一帧（未用槽写 0），整帧入队
