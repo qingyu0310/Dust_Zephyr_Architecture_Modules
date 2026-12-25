@@ -25,6 +25,7 @@ namespace motor::dji {
  * @brief CAN 接收回调，解析 C610 反馈帧
  * @param buffer 8 字节 CAN 数据
  */
+__attribute__((section(".isr")))
 void DjiC610::CanCpltRxCallback(uint8_t* buffer)
 {
     const uint8_t* data       = buffer;
@@ -66,6 +67,7 @@ void DjiC610::CanCpltRxCallback(uint8_t* buffer)
  * @brief CAN 接收回调，解析 C620 反馈帧
  * @param buffer 8 字节 CAN 数据
  */
+__attribute__((section(".isr")))
 void DjiC620::CanCpltRxCallback(uint8_t* buffer)
 {
     const uint8_t* data       = buffer;

@@ -115,6 +115,7 @@ bool DmMotor::PwrLossCheck()
  *
  * @param buffer CAN 数据帧 8 字节
  */
+__attribute__((section(".isr")))
 void DmMotor::CanCpltRxCallback(uint8_t* buffer)
 {
     const uint8_t* data  =  buffer;
