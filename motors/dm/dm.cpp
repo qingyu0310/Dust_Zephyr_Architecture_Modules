@@ -167,6 +167,7 @@ void DmMotor::CanCpltRxCallback(uint8_t* buffer)
  *
  * @param data 输出 8 字节 CAN 数据
  */
+__attribute__((section(".isr")))
 void DmMotor::PackCtrlFrame(uint8_t (&data)[8])
 {
     switch (cfg_.ctrl_met)
