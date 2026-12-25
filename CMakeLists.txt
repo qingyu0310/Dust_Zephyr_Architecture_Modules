@@ -10,6 +10,16 @@ if(CONFIG_DUST_MOD_DEV_IMU_ICM42688P)
 	)
 endif()
 
+if(CONFIG_DUST_MOD_DEV_IMU_ICM42688P_HXY)
+	target_sources(app PRIVATE
+		${CMAKE_CURRENT_SOURCE_DIR}/imu/icm42688p_hxy/icm42688p_hxy.cpp
+	)
+	target_include_directories(app PRIVATE
+		${CMAKE_CURRENT_SOURCE_DIR}/imu
+		${CMAKE_CURRENT_SOURCE_DIR}/imu/icm42688p_hxy
+	)
+endif()
+
 if(CONFIG_DUST_MOD_DEV_IMU_BMI088)
 	target_sources(app PRIVATE
 		${CMAKE_CURRENT_SOURCE_DIR}/imu/bmi088/bmi088.cpp
