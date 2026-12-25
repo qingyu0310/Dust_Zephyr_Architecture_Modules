@@ -1,15 +1,5 @@
 # modules/CMakeLists.txt
 
-if(CONFIG_DUST_MOD_DEV_IMU_ICM42688P)
-	target_sources(app PRIVATE
-		${CMAKE_CURRENT_SOURCE_DIR}/imu/icm42688p/icm42688p.cpp
-	)
-	target_include_directories(app PRIVATE
-		${CMAKE_CURRENT_SOURCE_DIR}/imu
-		${CMAKE_CURRENT_SOURCE_DIR}/imu/icm42688p
-	)
-endif()
-
 if(CONFIG_DUST_MOD_DEV_IMU_ICM42688P_HXY)
 	target_sources(app PRIVATE
 		${CMAKE_CURRENT_SOURCE_DIR}/imu/icm42688p_hxy/icm42688p_hxy.cpp

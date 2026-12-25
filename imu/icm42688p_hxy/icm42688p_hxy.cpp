@@ -1,8 +1,11 @@
 /**
  * @file icm42688p_hxy.cpp
  * @author qingyu
- * @brief 华轩阳 (HXY) ICM-42688P 底层驱动实现（按手册修正 SOFT_RST=0xA5 与 PWR_CTRL=0x0E）
- * @version 0.1
+ * @brief 华轩阳 (HXY) ICM-42688P (H113661) 底层驱动实现
+ * @note 已按官网中文规格书及实测修正：
+ *       SOFT_RST(4Ah)=0xA5、PWR_CTRL(7Dh)=0x0E (+10ms)、
+ *       ACC_RANGE(41h)=±4/±8/±16/±32g、温度 raw/512+23、SPI max 10MHz
+ * @version 0.2
  * @date 2026-12-26
  */
 
@@ -228,11 +231,11 @@ float Icm42688pHxy::AccelSensitivity(AccelRange range)
 {
     constexpr float kGravity = 9.8f;
     switch (range) {
-        case AccelRange::G2:  return (2.0f  / 32768.0f) * kGravity;
         case AccelRange::G4:  return (4.0f  / 32768.0f) * kGravity;
         case AccelRange::G8:  return (8.0f  / 32768.0f) * kGravity;
-        case AccelRange::G16:
-        default:              return (16.0f / 32768.0f) * kGravity;
+        case AccelRange::G16: return (16.0f / 32768.0f) * kGravity;
+        case AccelRange::G32:
+        default:              return (32.0f / 32768.0f) * kGravity;
     }
 }
 

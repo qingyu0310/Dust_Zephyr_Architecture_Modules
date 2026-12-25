@@ -1,12 +1,5 @@
 # modules/Kconfig - hardware-facing modules built on top of drivers/topics
 
-config DUST_MOD_DEV_IMU_ICM42688P
-    default n
-    bool "ICM42688P pure IMU driver"
-    select DUST_COM_SPI
-    help
-        Enable the pure low-level ICM42688P driver in modules/imu/icm42688p.
-
 config DUST_MOD_DEV_IMU_ICM42688P_HXY
     default n
     bool "ICM42688P-HXY pure IMU driver"

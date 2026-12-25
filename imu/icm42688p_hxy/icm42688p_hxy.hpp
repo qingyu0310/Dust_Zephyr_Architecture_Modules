@@ -1,8 +1,15 @@
 /**
  * @file icm42688p_hxy.hpp
  * @author qingyu
- * @brief 华轩阳 (HXY) ICM-42688P 底层驱动接口与 Builder 配置
- * @version 0.1
+ * @brief 华轩阳 (HXY) ICM-42688P (H113661) 底层驱动接口与 Builder 配置
+ * @note
+ * - WHO_AM_I(0x01) = 0x6A，非 TDK 原厂 ICM-42688-P
+ * - ACC_RANGE(41h) 按官网中文规格书为 ±4/±8/±16/±32g (0x03 = ±32g, 1024 LSB/g, 0.976 mg/LSB)
+ * - 注意：中文规格书第 22/36 页仍残留旧 ±2~±16g 表，实际以第 4/34 页及双面实测为准
+ * - GYR_RANGE(43h) 为 ±2000/±1000/±500/±250/±125 dps (默认 0x00 = ±2000 dps, 61 mdps/LSB)
+ * - SPI 最大频率 10 MHz；SOFT_RST(4Ah) 需写 0xA5；PWR_CTRL(7Dh) 需写 0x0E 并等待 10 ms
+ * - 温度公式：raw / 512.0f + 23.0f (切勿误用 TDK 公式 raw / 132.48f + 25.0f)
+ * @version 0.2
  * @date 2026-12-26
  */
 
@@ -28,14 +35,14 @@ enum class Error : uint8_t
 };
 
 /**
- * @brief 加速度计量程（ACC_RANGE 41h: FS[1:0]）
+ * @brief 加速度计量程（HXY 中文规格书 ACC_RANGE 41h: FS[1:0] = ±4/±8/±16/±32g）
  */
 enum class AccelRange : uint8_t
 {
-    G2  = 0x00,
-    G4  = 0x01,
-    G8  = 0x02,
-    G16 = 0x03,
+    G4  = 0x00,
+    G8  = 0x01,
+    G16 = 0x02,
+    G32 = 0x03,
 };
 
 /**
@@ -72,7 +79,7 @@ enum class Odr : uint8_t
 struct Config
 {
     const struct spi_dt_spec* spi = nullptr;
-    AccelRange accel_range = AccelRange::G16;
+    AccelRange accel_range = AccelRange::G32;
     GyroRange  gyro_range  = GyroRange::Dps2000;
     Odr        accel_odr   = Odr::Hz1600;
     Odr        gyro_odr    = Odr::Hz1600;

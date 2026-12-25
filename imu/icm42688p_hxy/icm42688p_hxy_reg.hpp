@@ -1,8 +1,14 @@
 /**
  * @file icm42688p_hxy_reg.hpp
  * @author qingyu
- * @brief 华轩阳 (HXY) ICM-42688P 寄存器定义
- * @version 0.1
+ * @brief 华轩阳 (HXY) ICM-42688P (H113661) 寄存器定义
+ * @note
+ * - 实际为非 TDK 原厂兼容片：WHO_AM_I(0x01) = 0x6A，寄存器架构与士兰微 SC7I22 高度一致
+ * - 不兼容 TDK InvenSense ICM-42688-P (WHO_AM_I 0x75 = 0x47 / 多 Bank 架构)
+ * - 官网中文规格书(46页) ACC_RANGE(41h) 为 ±4/±8/±16/±32g (旧 50 页英文手册误标为 ±2~±16g)
+ * - SPI 最大时钟 10 MHz (Tv(SO) max = 50 ns)
+ * - 温度换算：raw / 512.0f + 23.0f
+ * @version 0.2
  * @date 2026-12-26
  */
 
